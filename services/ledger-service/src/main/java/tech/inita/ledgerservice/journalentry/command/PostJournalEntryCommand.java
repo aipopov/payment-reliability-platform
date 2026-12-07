@@ -12,7 +12,7 @@ public record PostJournalEntryCommand(
         String referenceType,
         UUID referenceId,
         String description,
-        List<PostingLineCommand> postings
+        List<PostingCommand> postings
 ) {
 
     public PostJournalEntryCommand {

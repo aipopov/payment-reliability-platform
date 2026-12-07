@@ -1,11 +1,13 @@
-package tech.inita.ledgerservice.journalentry.command;
+package tech.inita.ledgerservice.posting.projection;
 
 import tech.inita.ledgerservice.posting.PostingSide;
 
 import java.math.BigDecimal;
 import java.util.UUID;
 
-public record PostingLineCommand(
+public record PostingProjection(
+        UUID id,
+        UUID journalEntryId,
         UUID accountId,
         PostingSide side,
         BigDecimal amount

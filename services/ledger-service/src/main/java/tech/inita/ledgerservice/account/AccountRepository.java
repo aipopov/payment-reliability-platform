@@ -17,4 +17,11 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
             WHERE a.id = :id
             """)
     Optional<Account> findByIdForUpdate(@Param("id") UUID id);
+
+    Optional<Account> findByOwnerTypeAndOwnerIdAndAccountTypeAndCurrency(
+            OwnerType ownerType,
+            UUID ownerId,
+            AccountType accountType,
+            String currency
+    );
 }

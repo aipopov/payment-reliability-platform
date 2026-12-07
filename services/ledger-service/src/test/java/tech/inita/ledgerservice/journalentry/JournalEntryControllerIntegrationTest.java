@@ -7,12 +7,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import tech.inita.ledgerservice.AbstractIntegrationTest;
-import tech.inita.ledgerservice.TestAccountFactory;
-import tech.inita.ledgerservice.TestAccounts;
-import tech.inita.ledgerservice.TestConfig;
+import tech.inita.ledgerservice.*;
 import tech.inita.ledgerservice.journalentry.dto.CreateJournalEntryRequest;
-import tech.inita.ledgerservice.journalentry.dto.PostingLineRequest;
+import tech.inita.ledgerservice.journalentry.dto.PostingRequest;
 import tech.inita.ledgerservice.posting.PostingSide;
 import tools.jackson.databind.ObjectMapper;
 
@@ -39,7 +36,7 @@ public class JournalEntryControllerIntegrationTest extends AbstractIntegrationTe
     private TestAccountFactory testAccountFactory;
 
     private static final String JOURNAL_ENTRIES = "/api/v1/journal-entries";
-    private static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
+    private static final String IDEMPOTENCY_KEY_HEADER = LedgerHttpHeaders.IDEMPOTENCY_KEY_HEADER;
 
     private CreateJournalEntryRequest createBaseDepositJournalEntryRequest(TestAccounts accounts, BigDecimal amount) {
         return new CreateJournalEntryRequest(
@@ -49,12 +46,12 @@ public class JournalEntryControllerIntegrationTest extends AbstractIntegrationTe
                 UUID.randomUUID(),
                 "Deposit of %s RUB".formatted(amount),
                 List.of(
-                        new PostingLineRequest(
+                        new PostingRequest(
                                 accounts.cash().getId(),
                                 PostingSide.DEBIT,
                                 amount
                         ),
-                        new PostingLineRequest(
+                        new PostingRequest(
                                 accounts.available().getId(),
                                 PostingSide.CREDIT,
                                 amount
@@ -198,12 +195,12 @@ public class JournalEntryControllerIntegrationTest extends AbstractIntegrationTe
                 UUID.randomUUID(),
                 "Reserve of %s RUB".formatted(reserveAmount),
                 List.of(
-                        new PostingLineRequest(
+                        new PostingRequest(
                                 accounts.available().getId(),
                                 PostingSide.DEBIT,
                                 reserveAmount
                         ),
-                        new PostingLineRequest(
+                        new PostingRequest(
                                 accounts.reserved().getId(),
                                 PostingSide.CREDIT,
                                 reserveAmount
@@ -228,12 +225,12 @@ public class JournalEntryControllerIntegrationTest extends AbstractIntegrationTe
                 UUID.randomUUID(),
                 "Reserve of %s RUB".formatted(reserveAmount),
                 List.of(
-                        new PostingLineRequest(
+                        new PostingRequest(
                                 UUID.randomUUID(),
                                 PostingSide.DEBIT,
                                 reserveAmount
                         ),
-                        new PostingLineRequest(
+                        new PostingRequest(
                                 UUID.randomUUID(),
                                 PostingSide.CREDIT,
                                 reserveAmount
@@ -259,12 +256,12 @@ public class JournalEntryControllerIntegrationTest extends AbstractIntegrationTe
                 UUID.randomUUID(),
                 "Deposit of %s USD".formatted(amount),
                 List.of(
-                        new PostingLineRequest(
+                        new PostingRequest(
                                 accounts.cash().getId(),
                                 PostingSide.DEBIT,
                                 amount
                         ),
-                        new PostingLineRequest(
+                        new PostingRequest(
                                 accounts.available().getId(),
                                 PostingSide.CREDIT,
                                 amount

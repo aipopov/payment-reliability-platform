@@ -125,6 +125,4 @@ public class Account {
 
         this.status = AccountStatus.CLOSED;
     }
-
-
 }

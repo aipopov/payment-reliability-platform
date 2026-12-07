@@ -1,6 +1,10 @@
 package tech.inita.ledgerservice.journalentry;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tech.inita.ledgerservice.account.Account;
@@ -10,11 +14,16 @@ import tech.inita.ledgerservice.idempotency.IdempotencyScopes;
 import tech.inita.ledgerservice.idempotency.IdempotencyService;
 import tech.inita.ledgerservice.idempotency.RequestHashService;
 import tech.inita.ledgerservice.journalentry.command.PostJournalEntryCommand;
-import tech.inita.ledgerservice.journalentry.command.PostingLineCommand;
+import tech.inita.ledgerservice.journalentry.command.PostingCommand;
+import tech.inita.ledgerservice.journalentry.dto.JournalEntryDetailResponse;
+import tech.inita.ledgerservice.journalentry.dto.JournalEntryPageResponse;
+import tech.inita.ledgerservice.journalentry.dto.PostingResponse;
 import tech.inita.ledgerservice.journalentry.exception.JournalEntryNotFoundException;
 import tech.inita.ledgerservice.journalentry.exception.UnbalancedJournalEntryException;
+import tech.inita.ledgerservice.journalentry.projection.JournalEntryProjection;
 import tech.inita.ledgerservice.posting.Posting;
 import tech.inita.ledgerservice.posting.PostingRepository;
+import tech.inita.ledgerservice.posting.projection.PostingProjection;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -50,7 +59,7 @@ public class JournalEntryService {
         BigDecimal debitTotal = BigDecimal.ZERO;
         BigDecimal creditTotal = BigDecimal.ZERO;
 
-        for (PostingLineCommand line : command.postings()) {
+        for (PostingCommand line : command.postings()) {
             if (line.side() == null || line.amount() == null
                     || line.amount().signum() <= 0) {
                 throw new IllegalArgumentException("Posting side and positive amount are required");
@@ -75,7 +84,7 @@ public class JournalEntryService {
         ));
     }
 
-    private void applyPostings(
+    private List<Posting> applyPostings(
             PostJournalEntryCommand command,
             JournalEntry journalEntry,
             List<Account> accounts
@@ -86,7 +95,7 @@ public class JournalEntryService {
                 .collect(Collectors.toMap(Account::getId, Function.identity()));
 
         for (int i = 0; i < command.postings().size(); i++) {
-            PostingLineCommand line = command.postings().get(i);
+            PostingCommand line = command.postings().get(i);
             Account account = accountsById.get(line.accountId());
             Posting posting = Posting.create(journalEntry, account, i + 1, line.side(), line.amount());
             account.applyPosting(line.side(), line.amount());
@@ -94,11 +103,13 @@ public class JournalEntryService {
         }
 
         postingRepository.saveAll(postings);
+
+        return postings;
     }
 
     private List<Account> lockAccounts(PostJournalEntryCommand command) {
         List<UUID> accountIds = command.postings().stream()
-                .map(PostingLineCommand::accountId)
+                .map(PostingCommand::accountId)
                 .toList();
 
         return accountLockManager.lockAccounts(accountIds);
@@ -118,7 +129,7 @@ public class JournalEntryService {
     }
 
     @Transactional
-    public JournalEntry postJournalEntry(
+    public JournalEntryDetailResponse postJournalEntry(
             PostJournalEntryCommand command,
             String idempotencyKey
     ) {
@@ -132,10 +143,7 @@ public class JournalEntryService {
                 throw new IllegalStateException("Idempotency record has no associated journal entry");
             }
 
-            return journalEntryRepository.findById(journalEntryId)
-                    .orElseThrow(() -> new IllegalStateException(
-                            "Completed idempotency record references a missing journal entry"
-                    ));
+            return getJournalEntry(journalEntryId);
         }
 
         List<Account> accounts = lockAccounts(command);
@@ -144,17 +152,94 @@ public class JournalEntryService {
 
         JournalEntry journalEntry = createJournalEntry(command);
 
-        applyPostings(command, journalEntry, accounts);
+        List<Posting> postings = applyPostings(command, journalEntry, accounts);
 
         journalEntry.post();
 
         completeIdempotency(idempotencyResult, journalEntry);
 
-        return journalEntry;
+        return JournalEntryDetailResponse.from(journalEntry, postings);
+    }
+
+    private JournalEntryDetailResponse toDetailResponse(
+            JournalEntryProjection entry,
+            List<PostingResponse> postings
+    ) {
+        return new JournalEntryDetailResponse(
+                entry.id(),
+                entry.entryType(),
+                entry.status(),
+                entry.currency(),
+                entry.referenceType(),
+                entry.referenceId(),
+                entry.reversesEntryId(),
+                entry.description(),
+                postings,
+                entry.createdAt(),
+                entry.postedAt()
+        );
     }
 
     @Transactional(readOnly = true)
-    public JournalEntry getJournalEntry(UUID id) {
-        return journalEntryRepository.findById(id).orElseThrow(() -> new JournalEntryNotFoundException(id));
+    public JournalEntryDetailResponse getJournalEntry(UUID id) {
+        JournalEntryProjection journalEntry = journalEntryRepository
+                .findProjectionById(id)
+                .orElseThrow(() -> new JournalEntryNotFoundException(id));
+
+        List<PostingProjection> postings =
+                postingRepository.findAllProjectedByJournalEntryIds(List.of(id));
+
+        return JournalEntryDetailResponse.from(journalEntry, postings);
+    }
+
+    @Transactional(readOnly = true)
+    public JournalEntryPageResponse getJournalEntries(int page, int size) {
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(
+                        Sort.Order.desc("createdAt"),
+                        Sort.Order.desc("id")
+                )
+        );
+        Page<JournalEntryProjection> journalEntries =
+                journalEntryRepository.findAllProjected(pageable);
+
+        if (journalEntries.isEmpty()) {
+            return new JournalEntryPageResponse(
+                    List.of(),
+                    journalEntries.getNumber(),
+                    journalEntries.getSize(),
+                    journalEntries.getTotalElements(),
+                    journalEntries.getTotalPages()
+            );
+        }
+
+        List<UUID> ids = journalEntries.getContent().stream()
+                .map(JournalEntryProjection::id)
+                .toList();
+
+        List<PostingProjection> postings = postingRepository.findAllProjectedByJournalEntryIds(ids);
+        Map<UUID, List<PostingProjection>> postingsByJournalEntryId = postings.stream()
+                        .collect(Collectors.groupingBy(PostingProjection::journalEntryId));
+
+
+        List<JournalEntryDetailResponse> content =
+                journalEntries.getContent().stream().map(entry -> toDetailResponse(
+                        entry,
+                        postingsByJournalEntryId.getOrDefault(entry.id(), List.of())
+                                .stream()
+                                .map(PostingResponse::from)
+                                .toList()
+                )).collect(Collectors.toList());
+
+        return new JournalEntryPageResponse(
+                content,
+                journalEntries.getNumber(),
+                journalEntries.getSize(),
+                journalEntries.getTotalElements(),
+                journalEntries.getTotalPages()
+        );
     }
 }

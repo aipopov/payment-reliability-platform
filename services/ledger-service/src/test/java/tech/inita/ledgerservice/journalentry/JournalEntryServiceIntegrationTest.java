@@ -17,7 +17,7 @@ import tech.inita.ledgerservice.idempotency.IdempotencyScopes;
 import tech.inita.ledgerservice.idempotency.exception.IdempotencyKeyReuseException;
 import tech.inita.ledgerservice.journalentry.exception.UnbalancedJournalEntryException;
 import tech.inita.ledgerservice.journalentry.command.PostJournalEntryCommand;
-import tech.inita.ledgerservice.journalentry.command.PostingLineCommand;
+import tech.inita.ledgerservice.journalentry.command.PostingCommand;
 import tech.inita.ledgerservice.posting.Posting;
 import tech.inita.ledgerservice.posting.PostingRepository;
 import tech.inita.ledgerservice.posting.PostingSide;
@@ -95,11 +95,11 @@ public class JournalEntryServiceIntegrationTest extends AbstractIntegrationTest{
                 UUID.randomUUID(),
                 "Initial deposit of 1000 RUB",
                 List.of(
-                        new PostingLineCommand(accounts.cash().getId(), PostingSide.DEBIT, INITIAL_AMOUNT),
-                        new PostingLineCommand(accounts.available().getId(), PostingSide.CREDIT, INITIAL_AMOUNT)
+                        new PostingCommand(accounts.cash().getId(), PostingSide.DEBIT, INITIAL_AMOUNT),
+                        new PostingCommand(accounts.available().getId(), PostingSide.CREDIT, INITIAL_AMOUNT)
                 )
 
-        ), UUID.randomUUID().toString()).getId();
+        ), UUID.randomUUID().toString()).id();
 
 
         assertAccountBalance(accounts.cash().getId(), INITIAL_AMOUNT);
@@ -114,11 +114,11 @@ public class JournalEntryServiceIntegrationTest extends AbstractIntegrationTest{
                 UUID.randomUUID(),
                 "Reserve 500 RUB",
                 List.of(
-                        new PostingLineCommand(accounts.available().getId(), PostingSide.DEBIT, RESERVE_AMOUNT),
-                        new PostingLineCommand(accounts.reserved().getId(), PostingSide.CREDIT, RESERVE_AMOUNT)
+                        new PostingCommand(accounts.available().getId(), PostingSide.DEBIT, RESERVE_AMOUNT),
+                        new PostingCommand(accounts.reserved().getId(), PostingSide.CREDIT, RESERVE_AMOUNT)
                 )
 
-        ), UUID.randomUUID().toString()).getId();
+        ), UUID.randomUUID().toString()).id();
 
         assertAccountBalance(accounts.cash().getId(), INITIAL_AMOUNT);
         assertAccountBalance(accounts.available().getId(), INITIAL_AMOUNT.subtract(RESERVE_AMOUNT));
@@ -170,8 +170,8 @@ public class JournalEntryServiceIntegrationTest extends AbstractIntegrationTest{
                 accounts.referenceId(),
                 "Initial deposit of 1000 RUB",
                 List.of(
-                        new PostingLineCommand(accounts.cash().getId(), PostingSide.DEBIT, INITIAL_AMOUNT),
-                        new PostingLineCommand(accounts.available().getId(), PostingSide.CREDIT, INITIAL_AMOUNT.subtract(new BigDecimal(100)))
+                        new PostingCommand(accounts.cash().getId(), PostingSide.DEBIT, INITIAL_AMOUNT),
+                        new PostingCommand(accounts.available().getId(), PostingSide.CREDIT, INITIAL_AMOUNT.subtract(new BigDecimal(100)))
                 )
 
         ), UUID.randomUUID().toString()));
@@ -197,9 +197,9 @@ public class JournalEntryServiceIntegrationTest extends AbstractIntegrationTest{
                 accounts.referenceId(),
                 "Reserve 2000 RUB",
                 List.of(
-                        new PostingLineCommand(accounts.cash().getId(), PostingSide.DEBIT, BigDecimal.valueOf(1000)),
-                        new PostingLineCommand(accounts.available().getId(), PostingSide.DEBIT, BigDecimal.valueOf(1000)),
-                        new PostingLineCommand(accounts.reserved().getId(), PostingSide.CREDIT, BigDecimal.valueOf(2000))
+                        new PostingCommand(accounts.cash().getId(), PostingSide.DEBIT, BigDecimal.valueOf(1000)),
+                        new PostingCommand(accounts.available().getId(), PostingSide.DEBIT, BigDecimal.valueOf(1000)),
+                        new PostingCommand(accounts.reserved().getId(), PostingSide.CREDIT, BigDecimal.valueOf(2000))
                 )
 
         ), idempotencyKey));
@@ -228,8 +228,8 @@ public class JournalEntryServiceIntegrationTest extends AbstractIntegrationTest{
                 UUID.randomUUID(),
                 "Initial deposit of 1000 RUB",
                 List.of(
-                        new PostingLineCommand(accounts.cash().getId(), PostingSide.DEBIT, initialAmount),
-                        new PostingLineCommand(accounts.available().getId(), PostingSide.CREDIT, initialAmount)
+                        new PostingCommand(accounts.cash().getId(), PostingSide.DEBIT, initialAmount),
+                        new PostingCommand(accounts.available().getId(), PostingSide.CREDIT, initialAmount)
                 )
 
         ), UUID.randomUUID().toString());
@@ -323,11 +323,11 @@ public class JournalEntryServiceIntegrationTest extends AbstractIntegrationTest{
                     referenceId,
                     "Reserve 1000 RUB",
                     List.of(
-                            new PostingLineCommand(availableAccountId, PostingSide.DEBIT, reserveAmount),
-                            new PostingLineCommand(reservedAccountId, PostingSide.CREDIT, reserveAmount)
+                            new PostingCommand(availableAccountId, PostingSide.DEBIT, reserveAmount),
+                            new PostingCommand(reservedAccountId, PostingSide.CREDIT, reserveAmount)
                     )
 
-            ), idempotencyKey).getId();
+            ), idempotencyKey).id();
         } catch (InsufficientAccountBalanceException exception) {
             return null;
         }
@@ -351,8 +351,8 @@ public class JournalEntryServiceIntegrationTest extends AbstractIntegrationTest{
                 accounts.referenceId(),
                 "Reserve payment",
                 List.of(
-                        new PostingLineCommand(accounts.available().getId(), PostingSide.DEBIT, new BigDecimal("1000")),
-                        new PostingLineCommand(accounts.reserved().getId(), PostingSide.CREDIT, new BigDecimal("1000"))
+                        new PostingCommand(accounts.available().getId(), PostingSide.DEBIT, new BigDecimal("1000")),
+                        new PostingCommand(accounts.reserved().getId(), PostingSide.CREDIT, new BigDecimal("1000"))
                 )
         );
 
@@ -390,13 +390,13 @@ public class JournalEntryServiceIntegrationTest extends AbstractIntegrationTest{
                 accounts.referenceId(),
                 "Deposit of 1000 rub",
                 List.of(
-                        new PostingLineCommand(accounts.cash().getId(), PostingSide.DEBIT, initialAmount),
-                        new PostingLineCommand(accounts.available().getId(), PostingSide.CREDIT, initialAmount)
+                        new PostingCommand(accounts.cash().getId(), PostingSide.DEBIT, initialAmount),
+                        new PostingCommand(accounts.available().getId(), PostingSide.CREDIT, initialAmount)
                 )
         );
 
-        UUID firstJournalEntryId = journalEntryService.postJournalEntry(command,  idempotencyKey).getId();
-        UUID secondJournalEntryId = journalEntryService.postJournalEntry(command,  idempotencyKey).getId();
+        UUID firstJournalEntryId = journalEntryService.postJournalEntry(command,  idempotencyKey).id();
+        UUID secondJournalEntryId = journalEntryService.postJournalEntry(command,  idempotencyKey).id();
 
         assertExecuteOperationOnlyOnce(
                 firstJournalEntryId,
@@ -462,8 +462,8 @@ public class JournalEntryServiceIntegrationTest extends AbstractIntegrationTest{
                 accounts.referenceId(),
                 "Deposit of 1000 rub",
                 List.of(
-                        new PostingLineCommand(accounts.cash().getId(), PostingSide.DEBIT, depositAmount1),
-                        new PostingLineCommand(accounts.available().getId(), PostingSide.CREDIT, depositAmount1)
+                        new PostingCommand(accounts.cash().getId(), PostingSide.DEBIT, depositAmount1),
+                        new PostingCommand(accounts.available().getId(), PostingSide.CREDIT, depositAmount1)
                 )
         );
 
@@ -474,8 +474,8 @@ public class JournalEntryServiceIntegrationTest extends AbstractIntegrationTest{
                 accounts.referenceId(),
                 "Deposit of 2000 rub",
                 List.of(
-                        new PostingLineCommand(accounts.cash().getId(), PostingSide.DEBIT, depositAmount2),
-                        new PostingLineCommand(accounts.available().getId(), PostingSide.CREDIT, depositAmount2)
+                        new PostingCommand(accounts.cash().getId(), PostingSide.DEBIT, depositAmount2),
+                        new PostingCommand(accounts.available().getId(), PostingSide.CREDIT, depositAmount2)
                 )
         );
 
@@ -512,8 +512,8 @@ public class JournalEntryServiceIntegrationTest extends AbstractIntegrationTest{
                 UUID.randomUUID(),
                 "Initial deposit of 1000 RUB",
                 List.of(
-                        new PostingLineCommand(accounts.cash().getId(), PostingSide.DEBIT, initialAmount),
-                        new PostingLineCommand(accounts.available().getId(), PostingSide.CREDIT, initialAmount)
+                        new PostingCommand(accounts.cash().getId(), PostingSide.DEBIT, initialAmount),
+                        new PostingCommand(accounts.available().getId(), PostingSide.CREDIT, initialAmount)
                 )
 
         ), UUID.randomUUID().toString());
@@ -532,8 +532,8 @@ public class JournalEntryServiceIntegrationTest extends AbstractIntegrationTest{
                 accounts.referenceId(),
                 "Reserve 1000 RUB",
                 List.of(
-                        new PostingLineCommand(accounts.available().getId(), PostingSide.DEBIT, reserveAmount),
-                        new PostingLineCommand(accounts.reserved().getId(), PostingSide.CREDIT, reserveAmount)
+                        new PostingCommand(accounts.available().getId(), PostingSide.DEBIT, reserveAmount),
+                        new PostingCommand(accounts.reserved().getId(), PostingSide.CREDIT, reserveAmount)
                 )
 
         );
@@ -577,7 +577,7 @@ public class JournalEntryServiceIntegrationTest extends AbstractIntegrationTest{
         if (!start.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Concurrent request start timed out");
 
         try {
-            return journalEntryService.postJournalEntry(command, idempotencyKey).getId();
+            return journalEntryService.postJournalEntry(command, idempotencyKey).id();
         } catch (InsufficientAccountBalanceException | IdempotencyKeyReuseException exception) {
             return null;
         }
