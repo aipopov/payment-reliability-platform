@@ -27,3 +27,5 @@ management:
     health:
       probes:
         enabled: true
+ledger:
+  platform-owner-id: ${LEDGER_PLATFORM_OWNER_ID}
